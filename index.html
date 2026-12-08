@@ -174,12 +174,12 @@ const ACCENTS={
  bleu:{n:'Bleu',d:['#60a5fa','#a78bfa'],l:['#2563eb','#7c3aed']},
  violet:{n:'Violet',d:['#a78bfa','#4ade80'],l:['#7c3aed','#16a34a']},
  rose:{n:'Rose',d:['#f472b6','#60a5fa'],l:['#db2777','#2563eb']},
- rouge:{n:'Rouge',d:['#f87171','#fbbf24'],l:['#dc2626','#d97706']},
+ rouge:{n:'Rouge',d:['#ef4444','#60a5fa'],l:['#dc2626','#2563eb']},
  orange:{n:'Orange',d:['#fb923c','#60a5fa'],l:['#ea580c','#2563eb']},
  jaune:{n:'Jaune',d:['#facc15','#60a5fa'],l:['#ca8a04','#2563eb']}};
 function cv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
 function applyTheme(){
- const T=THEMES[S.settings.theme]||THEMES.sombre,A=ACCENTS[S.settings.accent]||ACCENTS.vert,r=document.documentElement.style;
+ const T=THEMES[S.settings.theme]||THEMES.sombre,A=ACCENTS[S.settings.accent]||ACCENTS.rouge,r=document.documentElement.style;
  Object.entries(T.v).forEach(([k,v])=>r.setProperty('--'+k,v));
  const ac=T.light?A.l:A.d;r.setProperty('--acc',ac[0]);r.setProperty('--acc2',ac[1]);
  r.setProperty('--on',T.light?'#ffffff':'#0b0f14');r.setProperty('--on2',T.light?'#ffffff':'#0b0f14');
@@ -700,12 +700,12 @@ let SETOPEN=new Set();
 function sec(id,title,summary,bodyFn){const op=SETOPEN.has(id);return'<div class="card"><div class="row" data-act="setto" data-v="'+id+'" style="cursor:pointer"><div class="sp"><h2 style="margin:0">'+title+'</h2>'+(op?'':'<div class="mut">'+summary+'</div>')+'</div><span class="mut" style="font-size:18px">'+(op?'▾':'▸')+'</span></div>'+(op?'<div style="margin-top:10px">'+bodyFn()+'</div>':'')+'</div>'}
 function rData(){
  $('#title').textContent='Réglages';$('#sub').textContent=S.workouts.length+' séances · '+S.weights.length+' pesées · '+Object.keys(S.meals).length+' jours de repas';
- const T=THEMES[S.settings.theme]||THEMES.sombre,A=ACCENTS[S.settings.accent]||ACCENTS.vert;
+ const T=THEMES[S.settings.theme]||THEMES.sombre,A=ACCENTS[S.settings.accent]||ACCENTS.rouge;
  const pr=S.profile;
  let h=(!pr?'<div class="card" style="border-color:var(--acc)"><h2>Bienvenue sur Spor\'Tif 👋</h2><div class="mut">Commence par remplir ton profil : l\'app calcule tes besoins en calories et en protéines. Ensuite, adapte ton programme dans « Mon programme ».</div></div>':'')+sec('prof','Profil',pr?(pr.name?esc(pr.name)+' · ':'')+(pr.age?pr.age+' ans · ':'')+(pr.height?pr.height+' cm · ':'')+(pr.target?'objectif '+f1(pr.target)+' kg':''):'À remplir',profBody);
  h+=sec('obj','Objectifs',S.settings.kcal+' kcal · '+S.settings.prot+' g de protéines',()=>'<label>Date de début du programme (semaine 1)</label><input type="date" id="st" value="'+S.settings.start+'"><div class="grid"><div><label>Calories / jour</label><input id="sk" inputmode="numeric" value="'+S.settings.kcal+'"></div><div><label>Protéines / jour (g)</label><input id="sp" inputmode="numeric" value="'+S.settings.prot+'"></div></div><button class="btn full" style="margin-top:10px" data-act="sset">Enregistrer</button>');
  h+=sec('prog','Mon programme',S.plan.sessions.length+' séance'+(S.plan.sessions.length>1?'s':'')+' · course '+(S.plan.course.on?'oui':'non'),()=>'<p class="mut">'+S.plan.sessions.length+' séance'+(S.plan.sessions.length>1?'s':'')+' : '+S.plan.sessions.map(x=>x.id+' '+esc(x.t)+' ('+DN[x.day].toLowerCase()+')').join(', ')+'. Course : '+(S.plan.course.on?'oui':'non')+'.</p><button class="btn full" data-act="pedit-open">Modifier mon programme</button>');
- h+=sec('app','Apparence',T.n+' · '+A.n,()=>'<label>Thème</label><div class="seg">'+Object.entries(THEMES).map(([k,t])=>'<button data-act="theme" data-v="'+k+'" class="'+((S.settings.theme||'sombre')===k?'on':'')+'">'+t.n+'</button>').join('')+'</div><label>Couleur principale</label><div style="display:flex;gap:10px;flex-wrap:wrap">'+Object.entries(ACCENTS).map(([k,a])=>{const T=THEMES[S.settings.theme]||THEMES.sombre,c=(T.light?a.l:a.d)[0],on=(S.settings.accent||'vert')===k;return'<button data-act="accent" data-v="'+k+'" aria-label="'+a.n+'" title="'+a.n+'" style="width:40px;height:40px;border-radius:50%;background:'+c+';border:3px solid '+(on?'var(--txt)':'transparent')+';outline:2px solid var(--card);outline-offset:-5px"></button>'}).join('')+'</div>');
+ h+=sec('app','Apparence',T.n+' · '+A.n,()=>'<label>Thème</label><div class="seg">'+Object.entries(THEMES).map(([k,t])=>'<button data-act="theme" data-v="'+k+'" class="'+((S.settings.theme||'sombre')===k?'on':'')+'">'+t.n+'</button>').join('')+'</div><label>Couleur principale</label><div style="display:flex;gap:10px;flex-wrap:wrap">'+Object.entries(ACCENTS).map(([k,a])=>{const T=THEMES[S.settings.theme]||THEMES.sombre,c=(T.light?a.l:a.d)[0],on=(S.settings.accent||'rouge')===k;return'<button data-act="accent" data-v="'+k+'" aria-label="'+a.n+'" title="'+a.n+'" style="width:40px;height:40px;border-radius:50%;background:'+c+';border:3px solid '+(on?'var(--txt)':'transparent')+';outline:2px solid var(--card);outline-offset:-5px"></button>'}).join('')+'</div>');
  h+=sec('save','Sauvegarde','Exporter, copier ou importer tes données',()=>'<p class="mut">Tes données restent sur ce téléphone. Exporte-les de temps en temps (Drive, mail à toi-même) pour ne rien perdre.</p><button class="btn full" data-act="export">Exporter mes données (fichier)</button><div style="height:8px"></div><button class="ghost" style="width:100%;padding:12px" data-act="copy">Copier mes données (à coller dans une note)</button><div style="height:8px"></div><button class="ghost" style="width:100%;padding:12px" data-act="import">Importer une sauvegarde</button><input type="file" id="file" accept="application/json,.json" style="display:none">'+'<div class="mut" id="pers" style="margin-top:10px"></div>');
  h+=sec('fav','Favoris repas','Repas types de l\'onglet Repas',()=>'<button class="ghost" data-act="resetp">Remettre les repas types d\'origine</button>');
  $('#app').innerHTML=h;
