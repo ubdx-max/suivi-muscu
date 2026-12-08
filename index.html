@@ -146,6 +146,7 @@ const f1=n=>(Math.round(n*10)/10).toString().replace('.',',');
 const KEY='suivi70';
 function def(){return{settings:{start:today(),kcal:3200,prot:160},workouts:[],drafts:{},meals:{},weights:[],runs:[],presets:null,custom:null}}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return Object.assign(def(),s)}catch(e){}return def()}
+const HAD=(()=>{try{return!!localStorage.getItem(KEY)}catch(e){return false}})();
 let S=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Erreur de sauvegarde')}}
 function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(el._t);el._t=setTimeout(()=>el.style.display='none',1800)}
@@ -561,31 +562,32 @@ function readRec(){const r=rRecEdit.cur;r.n=$('#rn').value.trim();r.c=$('#rc').v
 // ---------- Poids ----------
 function weeks(){
  const g={};S.weights.forEach(w=>{const m=monday(w.date);(g[m]=g[m]||[]).push(w)});
- return Object.keys(g).sort().map(m=>{const a=g[m];const ws=a.filter(x=>x.waist!=null);
-  return{m,n:a.length,kg:a.reduce((s,x)=>s+x.kg,0)/a.length,waist:ws.length?ws.reduce((s,x)=>s+x.waist,0)/ws.length:null}});
+ const mw={};(S.measures||[]).forEach(x=>{if(x.waist!=null){const m=monday(x.date);(mw[m]=mw[m]||[]).push(x.waist)}});
+ return Object.keys(g).sort().map(m=>{const a=g[m],ws=mw[m]||[];
+  return{m,n:a.length,kg:a.reduce((s,x)=>s+x.kg,0)/a.length,waist:ws.length?ws.reduce((s,x)=>s+x,0)/ws.length:null}});
 }
 function chart(){
  const pts=S.weights.slice(-120);if(pts.length<2)return'<div class="mut">Le graphique apparaît dès 2 pesées.</div>';
  const W=340,H=170,l=30,r=8,t=10,b=22;
- const vals=pts.map(p=>p.kg);let lo=Math.min(...vals,66)-0.5,hi=Math.max(...vals,70)+0.5;
+ const P=S.profile||{},tg=num(P.target),vals=pts.map(p=>p.kg);let lo=Math.min(...vals,...(tg?[tg-1]:[]))-0.5,hi=Math.max(...vals,...(tg?[tg]:[]))+0.5;
  const t0=parse(pts[0].date).getTime(),t1=Math.max(parse(pts[pts.length-1].date).getTime(),t0+864e5);
  const X=d=>l+(parse(d).getTime()-t0)/(t1-t0)*(W-l-r),Y=v=>t+(hi-v)/(hi-lo)*(H-t-b);
  let s='<svg viewBox="0 0 '+W+' '+H+'" width="100%">';
  for(let v=Math.ceil(lo);v<=hi;v++){s+='<line x1="'+l+'" x2="'+(W-r)+'" y1="'+Y(v)+'" y2="'+Y(v)+'" stroke="'+cv('--line')+'"/><text x="'+(l-5)+'" y="'+(Y(v)+4)+'" fill="'+cv('--mut')+'" font-size="10" text-anchor="end">'+v+'</text>'}
- s+='<rect x="'+l+'" width="'+(W-l-r)+'" y="'+Y(70)+'" height="'+(Y(69)-Y(70))+'" fill="'+cv('--acc')+'" opacity=".15"/>';
+ if(tg)s+='<rect x="'+l+'" width="'+(W-l-r)+'" y="'+Y(tg)+'" height="'+(Y(tg-1)-Y(tg))+'" fill="'+cv('--acc')+'" opacity=".15"/>';
  const wk=weeks().filter(w=>parse(w.m).getTime()>=t0-6*864e5);
  s+='<polyline fill="none" stroke="'+cv('--mut')+'" stroke-opacity=".5" stroke-width="1.5" points="'+pts.map(p=>X(p.date)+','+Y(p.kg)).join(' ')+'"/>';
  pts.forEach(p=>s+='<circle cx="'+X(p.date)+'" cy="'+Y(p.kg)+'" r="2.5" fill="'+cv('--mut')+'"/>');
  if(wk.length>1)s+='<polyline fill="none" stroke="'+cv('--acc')+'" stroke-width="2.5" points="'+wk.map(w=>X(addDays(w.m,3))+','+Y(w.kg)).join(' ')+'"/>';
  s+='<text x="'+(W-r)+'" y="'+(H-6)+'" fill="'+cv('--mut')+'" font-size="10" text-anchor="end">'+fmtS(pts[pts.length-1].date)+'</text><text x="'+l+'" y="'+(H-6)+'" fill="'+cv('--mut')+'" font-size="10">'+fmtS(pts[0].date)+'</text></svg>';
- return s+'<div class="mut">Points : pesées. Ligne en couleur : moyenne de la semaine. Bande en couleur : objectif 69-70 kg.</div>';
+ return s+'<div class="mut">Points : pesées. Ligne en couleur : moyenne de la semaine. '+(tg?'Bande en couleur : objectif '+f1(tg-1)+'-'+f1(tg)+' kg.':'Renseigne ton poids cible dans le profil pour l\'afficher.')+'</div>';
 }
 let SUB='sem',EXO=null;
-function subSeg(){return'<div class="seg">'+[['sem','Semaine'],['poids','Poids'],['exo','Exercices']].map(([k,v])=>'<button data-act="sub" data-v="'+k+'" class="'+(SUB===k?'on':'')+'">'+v+'</button>').join('')+'</div>'}
-function rSuivi(){SUB==='exo'?rExo():SUB==='poids'?rPoids():rWeek()}
+function subSeg(){return'<div class="seg">'+[['sem','Semaine'],['poids','Poids'],['mes','Mesures'],['exo','Exercices']].map(([k,v])=>'<button data-act="sub" data-v="'+k+'" class="'+(SUB===k?'on':'')+'" style="font-size:13px">'+v+'</button>').join('')+'</div>'}
+function rSuivi(){SUB==='exo'?rExo():SUB==='poids'?rPoids():SUB==='mes'?rMes():rWeek()}
 const BW=['Tractions','Dips buste penché','Pompes serrées (superset, max)'];
 const REPSONLY=['Relevés de jambes suspendu (superset)'];
-function bwAt(d){let w=null;for(const x of S.weights){if(x.date<=d)w=x.kg}return w??(S.weights[0]?S.weights[0].kg:66)}
+function bwAt(d){let w=null;for(const x of S.weights){if(x.date<=d)w=x.kg}return w??(S.weights[0]?S.weights[0].kg:(num((S.profile||{}).start)||70))}
 let MET='vol';
 const e1rm=(kg,reps)=>kg*(1+reps/30);
 function exoHist(name){
@@ -643,11 +645,28 @@ function rExo(){
  $('#app').innerHTML=h;
  $('#exsel').onchange=e=>{EXO=e.target.value;rExo()};
 }
+const MES=[['shoulders','Épaules'],['chest','Poitrine'],['arm','Bras (contracté)'],['waist','Taille (nombril)'],['thigh','Cuisse']];
+function rMes(){
+ $('#title').textContent='Suivi';const M=(S.measures||[]).slice().sort((a,b)=>a.date<b.date?-1:1);
+ $('#sub').textContent=M.length?'Dernières mesures : '+fmt(M[M.length-1].date):'Mesure-toi toutes les 2 semaines, au même moment';
+ let h=subSeg()+'<div class="card"><h2>Nouvelles mesures (cm)</h2><label>Date</label><input type="date" id="md" value="'+today()+'"><div class="grid">'+MES.map(([k,n])=>'<div><label>'+n+'</label><input id="m_'+k+'" inputmode="decimal" placeholder="cm"></div>').join('')+'</div><div class="mut" style="font-size:12px;margin-top:6px">Remplis seulement ce que tu mesures. Ruban souple, à jeun, muscle relâché sauf le bras.</div><button class="btn full" style="margin-top:10px" data-act="addm">Enregistrer</button></div>';
+ if(M.length){
+  h+='<div class="card"><h2>Évolution</h2><table><tr><th>Mesure</th><th style="text-align:right">Début</th><th style="text-align:right">Actuel</th><th style="text-align:right">Écart</th></tr>';
+  MES.forEach(([k,n])=>{const v=M.filter(x=>x[k]!=null);if(!v.length)return;const a=v[0][k],b=v[v.length-1][k],d=Math.round((b-a)*10)/10,good=k==='waist'?d<=0:d>=0;
+   h+='<tr><td>'+n.replace(' (contracté)','').replace(' (nombril)','')+'</td><td style="text-align:right">'+f1(a)+'</td><td style="text-align:right"><b>'+f1(b)+'</b></td><td style="text-align:right" class="'+(d===0?'':good?'ok':'warn')+'">'+(d>0?'+':'')+f1(d)+'</td></tr>'});
+  h+='</table>';
+  const wv=M.filter(x=>x.waist!=null);
+  if(wv.length>=2){const dW=wv[wv.length-1].waist-wv[0].waist,k0=wAvg(addDays(wv[0].date,-3),addDays(wv[0].date,3)),k1=wAvg(addDays(wv[wv.length-1].date,-3),addDays(wv[wv.length-1].date,3));
+   if(k0!=null&&k1!=null&&k1-k0>0.3){const r=dW/(k1-k0);h+='<div style="margin-top:10px;font-size:14px" class="'+(r>1?'warn':'ok')+'">Taille : '+(dW>=0?'+':'')+f1(dW)+' cm pour '+f1(k1-k0)+' kg pris'+(r>1?' : ta prise est un peu trop grasse, baisse de 150 kcal.':' : prise propre ✔')+'</div>'}}
+  h+='</div><div class="card"><h2>Historique</h2>'+M.slice().reverse().map(x=>'<div class="li"><div class="sp"><b>'+fmt(x.date)+'</b><div class="mut">'+MES.filter(([k])=>x[k]!=null).map(([k,n])=>n.split(' ')[0]+' '+f1(x[k])).join(' · ')+'</div></div><button class="x" data-act="delm2" data-d="'+x.date+'">×</button></div>').join('')+'</div>';
+ }
+ $('#app').innerHTML=h;
+}
 function rPoids(){
  $('#title').textContent='Suivi';
  const last=S.weights[S.weights.length-1];
  $('#sub').textContent=last?'Dernière pesée : '+f1(last.kg)+' kg ('+fmt(last.date)+')':'Pèse-toi le matin, à jeun';
- let h=subSeg()+'<div class="card"><h2>Nouvelle pesée</h2><div class="grid"><div><label>Date</label><input type="date" id="wd" value="'+today()+'"></div><div><label>Poids (kg)</label><input id="wk" inputmode="decimal" placeholder="66,0"></div></div><label>Tour de taille au nombril (cm, facultatif)</label><input id="ww" inputmode="decimal" placeholder="toutes les 2 semaines"><button class="btn full" style="margin-top:10px" data-act="addw">Enregistrer</button></div>';
+ let h=subSeg()+'<div class="card"><h2>Nouvelle pesée</h2><div class="grid"><div><label>Date</label><input type="date" id="wd" value="'+today()+'"></div><div><label>Poids (kg)</label><input id="wk" inputmode="decimal" placeholder="'+(last?f1(last.kg):'kg')+'"></div></div><div class="mut" style="font-size:12px;margin-top:6px">Tour de taille et mensurations : onglet Mesures.</div><button class="btn full" style="margin-top:10px" data-act="addw">Enregistrer</button></div>';
  h+='<div class="card"><h2>Évolution</h2>'+chart()+'</div>';
  const W=weeks();
  h+='<div class="card"><h2>Moyennes par semaine</h2>';
@@ -666,12 +685,25 @@ function rPoids(){
 }
 
 // ---------- Réglages & données ----------
+const ACTS=[['1.4','Peu actif (1-2 séances / sem.)'],['1.55','Actif (3-4 séances / sem.)'],['1.65','Très actif (4 séances + course)'],['1.8','Extrêmement actif (sport + métier physique)']];
+const GOALS={gain:['Prise de masse',300,2],keep:['Maintien',0,1.8],cut:['Sèche',-400,2.2]};
+function needs(){const p=S.profile;if(!p)return null;const last=S.weights[S.weights.length-1],w=last?last.kg:num(p.start),h=num(p.height),a=num(p.age);if(!w||!h||!a)return null;
+ const bmr=10*w+6.25*h-5*a+(p.sex==='F'?-161:5),m=bmr*(num(p.act)||1.55),g=GOALS[p.goal]||GOALS.gain;
+ return{maint:Math.round(m/50)*50,kcal:Math.round((m+g[1])/50)*50,prot:Math.round(w*g[2]/5)*5}}
+function profBody(){const p=S.profile||{sex:'H',act:'1.55',goal:'gain'},n=needs();
+ const sel=(id,opts,v)=>'<select id="'+id+'">'+opts.map(([k,t])=>'<option value="'+k+'"'+(String(v)===k?' selected':'')+'>'+t+'</option>').join('')+'</select>';
+ return'<label>Prénom</label><input id="pf_name" value="'+esc(p.name||'')+'" placeholder="Ton prénom"><div class="grid"><div><label>Sexe</label>'+sel('pf_sex',[['H','Homme'],['F','Femme']],p.sex)+'</div><div><label>Âge</label><input id="pf_age" inputmode="numeric" value="'+esc(p.age||'')+'"></div><div><label>Taille (cm)</label><input id="pf_height" inputmode="numeric" value="'+esc(p.height||'')+'"></div><div><label>Poids de départ (kg)</label><input id="pf_start" inputmode="decimal" value="'+esc(p.start||'')+'"></div><div><label>Poids cible (kg)</label><input id="pf_target" inputmode="decimal" value="'+esc(p.target||'')+'"></div><div><label>Objectif</label>'+sel('pf_goal',Object.entries(GOALS).map(([k,g])=>[k,g[0]]),p.goal)+'</div></div><label>Activité</label>'+sel('pf_act',ACTS,p.act)+'<button class="btn full" style="margin-top:10px" data-act="pfsave">Enregistrer le profil</button>'
+ +(n?'<div class="last" style="margin-top:12px"><div class="lt">Besoins estimés</div><div style="font-size:14px;margin-top:4px">Maintenance : <b>'+n.maint.toLocaleString('fr-FR')+' kcal</b><br>Objectif : <b>'+n.kcal.toLocaleString('fr-FR')+' kcal</b> et <b>'+n.prot+' g</b> de protéines par jour</div>'+(n.kcal!==S.settings.kcal||n.prot!==S.settings.prot?'<button class="ghost" style="margin-top:8px" data-act="pfapply">Appliquer à mes objectifs</button>':'<div class="ok" style="font-size:13px;margin-top:6px">✔ Appliqué à tes objectifs</div>')+'</div>':'');
+}
+function readProf(){const g=id=>$('#'+id).value.trim();return{name:g('pf_name'),sex:g('pf_sex'),age:num(g('pf_age')),height:num(g('pf_height')),start:num(g('pf_start')),target:num(g('pf_target')),goal:g('pf_goal'),act:g('pf_act')}}
 let SETOPEN=new Set();
 function sec(id,title,summary,bodyFn){const op=SETOPEN.has(id);return'<div class="card"><div class="row" data-act="setto" data-v="'+id+'" style="cursor:pointer"><div class="sp"><h2 style="margin:0">'+title+'</h2>'+(op?'':'<div class="mut">'+summary+'</div>')+'</div><span class="mut" style="font-size:18px">'+(op?'▾':'▸')+'</span></div>'+(op?'<div style="margin-top:10px">'+bodyFn()+'</div>':'')+'</div>'}
 function rData(){
  $('#title').textContent='Réglages';$('#sub').textContent=S.workouts.length+' séances · '+S.weights.length+' pesées · '+Object.keys(S.meals).length+' jours de repas';
  const T=THEMES[S.settings.theme]||THEMES.sombre,A=ACCENTS[S.settings.accent]||ACCENTS.vert;
- let h=sec('obj','Objectifs',S.settings.kcal+' kcal · '+S.settings.prot+' g de protéines',()=>'<label>Date de début du programme (semaine 1)</label><input type="date" id="st" value="'+S.settings.start+'"><div class="grid"><div><label>Calories / jour</label><input id="sk" inputmode="numeric" value="'+S.settings.kcal+'"></div><div><label>Protéines / jour (g)</label><input id="sp" inputmode="numeric" value="'+S.settings.prot+'"></div></div><button class="btn full" style="margin-top:10px" data-act="sset">Enregistrer</button>');
+ const pr=S.profile;
+ let h=(!pr?'<div class="card" style="border-color:var(--acc)"><h2>Bienvenue sur Spor\'Tif 👋</h2><div class="mut">Commence par remplir ton profil : l\'app calcule tes besoins en calories et en protéines. Ensuite, adapte ton programme dans « Mon programme ».</div></div>':'')+sec('prof','Profil',pr?(pr.name?esc(pr.name)+' · ':'')+(pr.age?pr.age+' ans · ':'')+(pr.height?pr.height+' cm · ':'')+(pr.target?'objectif '+f1(pr.target)+' kg':''):'À remplir',profBody);
+ h+=sec('obj','Objectifs',S.settings.kcal+' kcal · '+S.settings.prot+' g de protéines',()=>'<label>Date de début du programme (semaine 1)</label><input type="date" id="st" value="'+S.settings.start+'"><div class="grid"><div><label>Calories / jour</label><input id="sk" inputmode="numeric" value="'+S.settings.kcal+'"></div><div><label>Protéines / jour (g)</label><input id="sp" inputmode="numeric" value="'+S.settings.prot+'"></div></div><button class="btn full" style="margin-top:10px" data-act="sset">Enregistrer</button>');
  h+=sec('prog','Mon programme',S.plan.sessions.length+' séance'+(S.plan.sessions.length>1?'s':'')+' · course '+(S.plan.course.on?'oui':'non'),()=>'<p class="mut">'+S.plan.sessions.length+' séance'+(S.plan.sessions.length>1?'s':'')+' : '+S.plan.sessions.map(x=>x.id+' '+esc(x.t)+' ('+DN[x.day].toLowerCase()+')').join(', ')+'. Course : '+(S.plan.course.on?'oui':'non')+'.</p><button class="btn full" data-act="pedit-open">Modifier mon programme</button>');
  h+=sec('app','Apparence',T.n+' · '+A.n,()=>'<label>Thème</label><div class="seg">'+Object.entries(THEMES).map(([k,t])=>'<button data-act="theme" data-v="'+k+'" class="'+((S.settings.theme||'sombre')===k?'on':'')+'">'+t.n+'</button>').join('')+'</div><label>Couleur principale</label><div style="display:flex;gap:10px;flex-wrap:wrap">'+Object.entries(ACCENTS).map(([k,a])=>{const T=THEMES[S.settings.theme]||THEMES.sombre,c=(T.light?a.l:a.d)[0],on=(S.settings.accent||'vert')===k;return'<button data-act="accent" data-v="'+k+'" aria-label="'+a.n+'" title="'+a.n+'" style="width:40px;height:40px;border-radius:50%;background:'+c+';border:3px solid '+(on?'var(--txt)':'transparent')+';outline:2px solid var(--card);outline-offset:-5px"></button>'}).join('')+'</div>');
  h+=sec('save','Sauvegarde','Exporter, copier ou importer tes données',()=>'<p class="mut">Tes données restent sur ce téléphone. Exporte-les de temps en temps (Drive, mail à toi-même) pour ne rien perdre.</p><button class="btn full" data-act="export">Exporter mes données (fichier)</button><div style="height:8px"></div><button class="ghost" style="width:100%;padding:12px" data-act="copy">Copier mes données (à coller dans une note)</button><div style="height:8px"></div><button class="ghost" style="width:100%;padding:12px" data-act="import">Importer une sauvegarde</button><input type="file" id="file" accept="application/json,.json" style="display:none">'+'<div class="mut" id="pers" style="margin-top:10px"></div>');
@@ -722,8 +754,8 @@ document.addEventListener('click',e=>{
  else if(a==='delm'){S.meals[MD].splice(+t.dataset.i,1);save();rRepas()}
  else if(a==='addc'){const n=$('#mn').value.trim()||'Aliment',k=Math.round(num($('#mk').value)||0),p=Math.round(num($('#mp').value)||0);if(!k){toast('Indique les kcal');return}
   if($('#mf').checked)presets().push({n,k,p,c:true});addMeal({n,k,p})}
- else if(a==='addw'){const d=$('#wd').value||today(),k=num($('#wk').value),w=num($('#ww').value);if(!k||k<30||k>200){toast('Poids invalide');return}
-  S.weights=S.weights.filter(x=>x.date!==d);S.weights.push({date:d,kg:k,waist:w});S.weights.sort((a,b)=>a.date<b.date?-1:1);save();toast('Pesée enregistrée');rPoids()}
+ else if(a==='addw'){const d=$('#wd').value||today(),k=num($('#wk').value);if(!k||k<30||k>200){toast('Poids invalide');return}
+  S.weights=S.weights.filter(x=>x.date!==d);S.weights.push({date:d,kg:k});S.weights.sort((a,b)=>a.date<b.date?-1:1);save();toast('Pesée enregistrée');rPoids()}
  else if(a==='addr'){const d=today(),rw=+$('#rw').value,ty=$('#rt').value,mn=num($('#rm').value),k=num($('#rk').value);
   if(!mn&&!k){toast('Indique la durée ou la distance');return}
   S.runs.push({id:Date.now(),w:rw,date:d,type:ty,min:mn?Math.round(mn):null,km:k});
@@ -774,6 +806,10 @@ document.addEventListener('click',e=>{
  else if(a==='cclear'){ask('Vider la liste de courses ?').then(ok=>{if(ok){S.cart=null;save();rCourses()}})}
  else if(a==='theme'){S.settings.theme=t.dataset.v;save();applyTheme();rData()}
  else if(a==='accent'){S.settings.accent=t.dataset.v;save();applyTheme();rData()}
+ else if(a==='pfsave'){const p=readProf();if(!p.age||!p.height||!p.start){toast('Âge, taille et poids de départ sont nécessaires');return}const first=!S.profile;S.profile=p;if(first){const n=needs();if(n){S.settings.kcal=n.kcal;S.settings.prot=n.prot}}save();toast(first?'Profil créé, objectifs calculés':'Profil enregistré');const y=window.scrollY;rData();window.scrollTo(0,y)}
+ else if(a==='pfapply'){const n=needs();if(n){S.settings.kcal=n.kcal;S.settings.prot=n.prot;save();toast('Objectifs mis à jour : '+n.kcal+' kcal, '+n.prot+' g');const y=window.scrollY;rData();window.scrollTo(0,y)}}
+ else if(a==='addm'){const d=$('#md').value||today(),o={date:d};let any=false;MES.forEach(([k])=>{const v=num($('#m_'+k).value);if(v&&v>5&&v<250){o[k]=v;any=true}});if(!any){toast('Remplis au moins une mesure');return}S.measures=S.measures||[];const ex=S.measures.find(x=>x.date===d);if(ex)Object.assign(ex,o);else S.measures.push(o);save();toast('Mesures enregistrées');rMes()}
+ else if(a==='delm2'){ask('Supprimer les mesures du '+fmt(t.dataset.d)+' ?').then(ok=>{if(ok){S.measures=(S.measures||[]).filter(x=>x.date!==t.dataset.d);save();rMes()}})}
  else if(a==='setto'){const v=t.dataset.v;SETOPEN.has(v)?SETOPEN.delete(v):SETOPEN.add(v);const y=window.scrollY;rData();window.scrollTo(0,y)}
  else if(a==='exsame'){const D=draft(CUR),i=+t.dataset.i,l=lastFor(D.ex[i].n,keyOf({w:D.w,s:CUR}));if(l){D.dirty=true;const arr=D.sets[i];l.sets.forEach((x,j)=>{arr[j]={kg:x.kg!=null?String(x.kg).replace('.',','):'',reps:x.reps!=null?String(x.reps):''}});save();const y=window.scrollY;rSeance();window.scrollTo(0,y);toast('Séries reprises de la dernière fois')}}
  else if(a==='bkgo'){SETOPEN.add('save');PREVTAB=TAB;goTab('data')}
@@ -791,6 +827,8 @@ document.addEventListener('click',e=>{
 $('#exsel2').addEventListener('change',()=>{const v=$('#exsel2').value;$('#exnw').style.display=v==='__other'?'block':'none';if(v==='__other'){$('#exn').focus();return}const d=findDef(v)||libDef(v);if(d){$('#exs').value=d.s;$('#exmin').value=d.min;$('#exmax').value=d.max;$('#exr').value=d.r}});
 // ---------- Démarrage ----------
 applyTheme();
+if(!S.measures){S.measures=[];S.weights.forEach(w=>{if(w.waist!=null)S.measures.push({date:w.date,waist:w.waist});delete w.waist})}
+if(!S.profile&&HAD)S.profile={name:'',sex:'H',age:23,height:180,start:66,target:70,goal:'gain',act:'1.65'};
 function ensurePlan(){if(!S.plan){S.plan=defaultPlan();if(S.custom){S.plan.sessions.forEach(x=>{const c=S.custom[x.id];if(c){x.ex=c.ex;x.t=c.t||x.t}})}}delete S.custom;syncOrder()}
 ensurePlan();
 const RENAME={'Élévations latérales poulie (par bras)':'Élévations latérales poulie','Extension triceps poulie unilatérale (par bras)':'Extension triceps poulie unilatérale','Rowing machine unilatéral (par bras)':'Rowing machine unilatéral'};
@@ -800,6 +838,7 @@ S.runs.forEach(r=>{if(r.w==null)r.w=Math.min(12,Math.max(1,weekNum(r.date||today
 Object.values(S.drafts||{}).forEach(d=>{if(d.w==null)d.w=d.date?Math.min(12,Math.max(1,weekNum(d.date))):curWeek();delete d.date});
 sortW();save();
 {const ns=nextSlot();const dk=Object.keys(S.drafts).find(k=>isDirty(S.drafts[k]));CUR=dk||ns.s;syncSess();}
+if(!S.profile){TAB='data';SETOPEN.add('prof');document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));$('#gear').classList.add('on')}
 render();
 function showUpd(){if($('#upd'))return;document.body.insertAdjacentHTML('beforeend','<div id="upd" style="position:fixed;left:12px;right:12px;top:calc(70px + env(safe-area-inset-top));z-index:8;background:var(--acc);color:var(--on);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.35)"><b class="sp">Nouvelle version disponible</b><button data-act="updnow" style="background:var(--on);color:var(--acc);border:0;border-radius:8px;padding:8px 12px;font-weight:700">Mettre à jour</button></div>')}
 if('serviceWorker' in navigator){let had=!!navigator.serviceWorker.controller;
